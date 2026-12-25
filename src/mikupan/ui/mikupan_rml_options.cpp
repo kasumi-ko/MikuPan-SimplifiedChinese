@@ -1893,7 +1893,7 @@ Page CameraPage(void)
         return mikupan_configuration.third_person_camera;
     };
     const auto shoulder_on = [settings] { return settings().enabled != 0; };
-    const auto fixed_camera = [shoulder_on] { return !shoulder_on(); };
+    const auto first_person_on = [] { return MikuPan_FirstPersonEnabled() != 0; };
     const auto choice = [settings, shoulder_on](
         const char* label, std::vector<std::string> names, int Settings::*field) {
         return When(Choice(label, {}, std::move(names),
@@ -1910,7 +1910,7 @@ Page CameraPage(void)
                            Format(format)),
                     shoulder_on);
     };
-    const auto first_person_toggle = [fixed_camera](
+    const auto first_person_toggle = [first_person_on](
         const char* label, int* global,
         int MikuPan_ConfigFirstPersonCamera::*field) {
         return When(Toggle(label, {},
@@ -1920,9 +1920,9 @@ Page CameraPage(void)
                                mikupan_configuration.first_person_camera.*field =
                                    on ? 1 : 0;
                            }),
-                    fixed_camera);
+                    first_person_on);
     };
-    const auto first_person_slider = [fixed_camera](
+    const auto first_person_slider = [first_person_on](
         const char* label, float min, float max, float step, float* global,
         float MikuPan_ConfigFirstPersonCamera::*field, const char* format) {
         return When(Slider(label, {}, min, max, step,
@@ -1932,27 +1932,34 @@ Page CameraPage(void)
                                mikupan_configuration.first_person_camera.*field = value;
                            },
                            Format(format)),
-                    fixed_camera);
+                    first_person_on);
     };
 
-    rows.push_back(Choice("Camera Mode", {}, {"Fixed Camera", "Over-the-Shoulder Camera"},
-                          [settings] { return settings().enabled; },
+    rows.push_back(Choice("Camera Mode", {},
+                          {"Fixed Camera", "Over-the-Shoulder Camera", "First Person"},
+                          [settings] {
+                              if (MikuPan_FirstPersonEnabled() != 0)
+                              {
+                                  return 2;
+                              }
+                              return settings().enabled != 0 ? 1 : 0;
+                          },
                           [settings](int mode) {
-                              MikuPan_FirstPersonSetEnabled(0);
-                              mikupan_configuration.first_person_camera.enabled = 0;
-                              settings().enabled = mode;
+                              if (mode == 2)
+                              {
+                                  settings().enabled = 0;
+                                  MikuPan_FirstPersonSetEnabled(1);
+                                  mikupan_configuration.first_person_camera.enabled = 1;
+                              }
+                              else
+                              {
+                                  MikuPan_FirstPersonSetEnabled(0);
+                                  mikupan_configuration.first_person_camera.enabled = 0;
+                                  settings().enabled = mode;
+                              }
                           }));
 
     rows.push_back(Heading("First Person"));
-    rows.push_back(When(
-        Toggle("First Person Mode", {},
-               [] { return MikuPan_FirstPersonEnabled() != 0; },
-               [](bool on) {
-                   MikuPan_FirstPersonSetEnabled(on ? 1 : 0);
-                   mikupan_configuration.first_person_camera.enabled =
-                       MikuPan_FirstPersonEnabled() != 0 ? 1 : 0;
-               }),
-        fixed_camera));
     rows.push_back(first_person_toggle(
         "R3 Toggles First Person", &mikupan_first_person_r3_toggle_enabled,
         &MikuPan_ConfigFirstPersonCamera::r3_toggle_enabled));
@@ -1983,7 +1990,7 @@ Page CameraPage(void)
         &mikupan_first_person_stick_pitch_speed_deg,
         &MikuPan_ConfigFirstPersonCamera::stick_pitch_speed_deg, "%.1f°"));
     rows.push_back(Note("Left stick strafes. Right stick/mouse aims.",
-                        fixed_camera));
+                        first_person_on));
 
     rows.push_back(Heading("Third Person"));
     rows.push_back(choice("Shoulder", {"Right", "Left"}, &Settings::left_shoulder));
