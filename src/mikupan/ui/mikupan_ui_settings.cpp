@@ -2403,7 +2403,7 @@ const char* MikuPan_GetNoiseModeOptionLabel(int index)
         return NULL;
     }
 
-    return labels[index];
+    return MikuPan_Translate(labels[index]);
 }
 
 int MikuPan_SelectNoiseModeOption(int index)
