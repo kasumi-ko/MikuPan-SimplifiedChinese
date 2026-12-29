@@ -82,7 +82,9 @@ OUT_DITHER_STR out_dither = {0};
 extern FOD_EFF_PARAM eff_param;
 
 static int exit_prompt_open = 0;
+static bool title_press_pending = false;
 static bool title_press_requested = false;
+static bool title_menu_input_lock = false;
 static int exit_prompt_sel = 1;
 
 #define PI 3.1415927f
@@ -551,7 +553,9 @@ void TitleCtrl()
         MikuPan_TitleResetSceneColourState();
         ttl_dsp = {};
         exit_prompt_open = 0;
+        title_press_pending = false;
         title_press_requested = false;
+        title_menu_input_lock = false;
 
 #ifdef BUILD_EU_VERSION
         title_wrk.load_id = LoadReqLanguage(TITLE_E_PK2, SPRITE_ADDRESS);
@@ -616,9 +620,13 @@ void TitleCtrl()
         MikuPan_TitleBackgroundDrawRoom();
         SetSprFile(MikuPan_GetHostAddress(SPRITE_ADDRESS));
         TitleWaitMode();
+        // PadSyncCallback samples this frame's SDL input after GameMain. Deliver
+        // the any-key request alongside that sample, while still on the prompt.
+        title_press_requested = title_press_pending && title_wrk.mode == TITLE_TITLE;
+        title_press_pending = false;
         DispOutDither();
         MikuPan_TitleBackgroundDebugUi();
-        if (title_cnt >= 60*46 && title_wrk.mode != TITLE_TITLE_SEL_INIT)
+        if (title_cnt >= 60*46 && !title_press_requested && title_wrk.mode != TITLE_TITLE_SEL_INIT)
         {
             title_wrk.mode = TITLE_MOVIE_STEP1;
             EAdpcmFadeOut(0x3c);
@@ -1374,7 +1382,7 @@ void TitleHandlePressInput()
     if (sys_wrk.game_mode == GAME_MODE_OUTGAME && outgame_wrk.mode == OUTGAME_MODE_TITLE
         && title_wrk.mode == TITLE_TITLE && !exit_prompt_open)
     {
-        title_press_requested = true;
+        title_press_pending = true;
     }
 }
 
@@ -1439,10 +1447,12 @@ void TitleWaitMode()
     rml_command = rml_title != 0 ? MikuPan_RmlTitleConsumeCommand()
                                  : MIKUPAN_RML_TITLE_COMMAND_NONE;
 
+    // RmlUi may also emit a click for Enter or Space on the focused prompt.
     if (title_press_requested || CROSS_PRESSED() == 1 || START_PRESSED() == 1
-        || rml_command == MIKUPAN_RML_TITLE_COMMAND_PRESS_START)
+        || (rml_command == MIKUPAN_RML_TITLE_COMMAND_PRESS_START && !title_press_pending))
     {
         title_press_requested = false;
+        title_menu_input_lock = true;
         ttl_dsp.mode = 1;
 
         title_wrk.mode = TITLE_TITLE_SEL_INIT;
@@ -1482,6 +1492,12 @@ void TitleStartSlct()
     SetInteger2(0, 350.0f, 350.0f, 0, 0x80, 0x80, 0x80, ingame_wrk.msn_no);
 
     SetASCIIString(120.0f, title_wrk.csr * 40 + 190, str_o);
+
+    if (title_menu_input_lock)
+    {
+        title_menu_input_lock = false;
+        return;
+    }
 
     if (
         DPAD_RIGHT_PRESSED() == 1 ||
@@ -2149,6 +2165,12 @@ void TitleStartSlctYW(u_char pad_off, u_char alp_max)
 
     if (pad_off != 0)
     {
+        return;
+    }
+
+    if (title_menu_input_lock)
+    {
+        title_menu_input_lock = false;
         return;
     }
 
