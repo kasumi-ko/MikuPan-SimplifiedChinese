@@ -2591,7 +2591,7 @@ msgid "First Person Mode"
 msgstr "第一人称模式"
 
 msgid "R3 Toggles First Person"
-msgstr "用 R3 切换第三人称"
+msgstr "用 R3 切换固定镜头"
 
 msgid "Auto Run in First Person"
 msgstr "第一人称自动奔跑"
